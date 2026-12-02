@@ -2,7 +2,7 @@
 # wrapper for rule: nextflow_go_run
 ######################################
 import os
-import uuid
+import subprocess
 from snakemake.shell import shell
 
 shell.executable("/bin/bash")

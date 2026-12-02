@@ -1,6 +1,7 @@
 import os
 import pandas as pd
 import json
+import re
 from snakemake.utils import min_version
 
 min_version("5.18.0")
@@ -169,6 +170,56 @@ def write_params(path = PARAMS_PATH):
 
 
 write_params()
+
+###### Update nfgo_conf.config ######
+
+NFGO_CONF_PATH = "nfgo_conf.config"
+SCRATCH_BASE = "/mnt/data/scratch"  # pvc-scratch, as nextflow-go sees it inside the head pod
+# One set of nextflow directories per task: workDir holds the cached work `-resume` reads, so a shared one means a
+# task can pick up another task's work; launchDir/projectDir are where it lands sarek, and collide the same way.
+# Forward slashes are literal here — the file is read on the cluster, so os.path (backslashes on Windows) is not
+# the joiner to use, and the path stays a string nextflow-go itself reads.
+TASK_SCRATCH = SCRATCH_BASE + "/" + str(config["task_name"]).strip()
+SCRATCH_KEYS = ("workDir", "launchDir", "projectDir")
+# One of the three keys, its value quoted either way, with the old base still in front of the directory name.
+SCRATCH_PATH = re.compile(
+    r'^(\s*(?:' + "|".join(SCRATCH_KEYS) + r')\s*=\s*)(["\'])' + re.escape(SCRATCH_BASE) + r'(/[^"\']*)\2(\s*)$')
+
+
+def nfgo_scratch_line(line):
+    """One line of nfgo_conf.config, with the task name spliced into the scratch path when it sets one.
+
+    Only the last segment of the old value (temp, launch, project) is kept, which makes this safe to run on its own
+    output: the Snakefile is parsed on every invocation, -resume runs included, so a second pass must not nest the
+    task name again — and a renamed task replaces its predecessor's path instead of keeping it.
+    """
+    match = SCRATCH_PATH.match(line)
+    if not match:
+        return line
+    key, quote, tail, eol = match.groups()
+    return key + quote + TASK_SCRATCH + "/" + tail.rsplit("/", 1)[-1] + quote + eol
+
+
+def write_nfgo_conf(path = NFGO_CONF_PATH):
+    """Patches the scratch paths of nfgo_conf.config in place, so nextflow-go works under this task's own directory."""
+    # newline="" on both sides leaves the file's own line endings alone: it is read on the cluster.
+    with open(path, "r", newline="") as conf_file:
+        lines = conf_file.readlines()
+    updated = [nfgo_scratch_line(line) for line in lines]
+    patched = sum(1 for line in lines if SCRATCH_PATH.match(line))
+    if patched != len(SCRATCH_KEYS):  # a base or key renamed in the config: the paths would stay shared, silently
+        # ASCII only: this has to survive a C-locale console on the launcher's node.
+        print("WARNING: patched " + str(patched) + " of " + str(len(SCRATCH_KEYS)) +
+              " scratch paths in " + path + ": is " + SCRATCH_BASE + " still the base?")
+    # Rewritten only when something changed: this file is an input of rule nextflow_go_run, so touching it on every
+    # parse would leave a finished sarek run looking out of date.
+    if updated != lines:
+        with open(path, "w", newline="") as conf_file:
+            conf_file.writelines(updated)
+    print("wrote " + path + " with " + TASK_SCRATCH + " for " + ", ".join(SCRATCH_KEYS))
+
+
+write_nfgo_conf()
 
 ##### Wildcards #####
 
