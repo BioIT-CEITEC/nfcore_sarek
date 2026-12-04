@@ -184,6 +184,11 @@ SCRATCH_KEYS = ("workDir", "launchDir", "projectDir")
 # One of the three keys, its value quoted either way, with the old base still in front of the directory name.
 SCRATCH_PATH = re.compile(
     r'^(\s*(?:' + "|".join(SCRATCH_KEYS) + r')\s*=\s*)(["\'])' + re.escape(SCRATCH_BASE) + r'(/[^"\']*)\2(\s*)$')
+# The same three keys read back once nfgo_scratch_line has had them: key, quote, and the directory name under
+# TASK_SCRATCH. Requiring TASK_SCRATCH in front of it is what keeps a key the rewrite missed — the WARNING below,
+# a base renamed in the config — from being created as the shared directory it still points at.
+SCRATCH_VALUE = re.compile(
+    r'^\s*(' + "|".join(SCRATCH_KEYS) + r')\s*=\s*(["\'])' + re.escape(TASK_SCRATCH) + r'(/[^"\']*)\2\s*$')
 
 
 def nfgo_scratch_line(line):
@@ -200,8 +205,35 @@ def nfgo_scratch_line(line):
     return key + quote + TASK_SCRATCH + "/" + tail.rsplit("/", 1)[-1] + quote + eol
 
 
+def make_scratch_dirs(lines):
+    """mkdir -p the scratch directories the patched config points at; returns {key: path} of the ones it made.
+
+    The names come off the patched lines, not off SCRATCH_KEYS: the directories are temp, launch and project, so a
+    leaf renamed in nfgo_conf.config is still created under its own name.
+    """
+    if not os.path.isdir(SCRATCH_BASE):
+        # pvc-scratch is mounted by the head pod (nfgo_conf.config's k8s.pod), not necessarily by whatever parses
+        # this Snakefile; on a machine without it os.makedirs would build E:\mnt\data\scratch\... instead. The
+        # directories then have to be made cluster-side, by something that does mount the claim.
+        print("NOTE: " + SCRATCH_BASE + " is not mounted here: create " + TASK_SCRATCH + " on the cluster instead.")
+        return {}
+    dirs = {}
+    for line in lines:
+        match = SCRATCH_VALUE.match(line)
+        if match:
+            path = TASK_SCRATCH + match.group(3)
+            os.makedirs(path, exist_ok=True)
+            print("created " + path)
+            dirs[match.group(1)] = path
+    return dirs
+
+
 def write_nfgo_conf(path = NFGO_CONF_PATH):
-    """Patches the scratch paths of nfgo_conf.config in place, so nextflow-go works under this task's own directory."""
+    """Patches the scratch paths of nfgo_conf.config in place, so nextflow-go works under this task's own directory.
+
+    Also creates the directories it just pointed the config at, and hands back {key: path}: rule nextflow_go_run
+    needs workDir out of here, because nextflow-go's -w beats the -C config.
+    """
     # newline="" on both sides leaves the file's own line endings alone: it is read on the cluster.
     with open(path, "r", newline="") as conf_file:
         lines = conf_file.readlines()
@@ -217,9 +249,11 @@ def write_nfgo_conf(path = NFGO_CONF_PATH):
         with open(path, "w", newline="") as conf_file:
             conf_file.writelines(updated)
     print("wrote " + path + " with " + TASK_SCRATCH + " for " + ", ".join(SCRATCH_KEYS))
+    return make_scratch_dirs(updated)
 
 
-write_nfgo_conf()
+# The directories nextflow-go will be told to use, and its workDir for the rule: see write_nfgo_conf's docstring.
+NFGO_SCRATCH_DIRS = write_nfgo_conf()
 
 ##### Wildcards #####
 

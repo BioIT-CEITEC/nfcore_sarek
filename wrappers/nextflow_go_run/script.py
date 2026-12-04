@@ -19,11 +19,23 @@ f = open(log_filename, 'at')
 f.write("## CONDA: "+version+"\n")
 f.close()
 
+def nfgo_work_dir_flag(value):
+    """` -w <dir>` for the task's own nextflow workDir, which the Snakefile spliced into nfgo_conf.config.
+
+    -w is only here because it beats the -C config: a path hard-coded in this wrapper would win over the config
+    and put every task back into one shared workDir, where -resume can pick up another task's cache. Empty value
+    means the config was not spliced in (the Snakefile prints a WARNING for that), so no flag is passed and the
+    config's own workDir governs.
+    """
+    work_dir = str(value).strip()
+    return " -w " + work_dir if work_dir else ""
+
+
 command = snakemake.params.nfgo_bin + " run nf-core/sarek -r " + snakemake.params.sarek_version + " \
 	-v 'pvc-scratch:/mnt/data/scratch' \
 	-head-memory 4096Mi -head-cpus 1 \
 	-head-image  cerit.io/nextflow/nextflow:25.10.2 \
-	-w /mnt/data/scratch/temp \
+	" + nfgo_work_dir_flag(snakemake.params.nfgo_work_dir) + "\
 	-c " + snakemake.input.sarek_conf + " \
 	-C " + snakemake.input.nfgo_conf + " \
 	-params-file " + snakemake.input.parameter + " \
