@@ -31,7 +31,7 @@ def nfgo_work_dir_flag(value):
     return " -w " + work_dir if work_dir else ""
 
 
-command = snakemake.params.nfgo_bin + " run nf-core/sarek -r " + snakemake.params.sarek_version + " \
+command = snakemake.params.nfgo_bin + " run -head-env 'HTTPS_PROXY=http://proxy.muni.cz:3128' nf-core/sarek -r " + snakemake.params.sarek_version + " \
 	-v 'pvc-scratch:/mnt/data/scratch' \
 	-head-memory 4096Mi -head-cpus 1 \
 	-head-image  cerit.io/nextflow/nextflow:25.10.2 \

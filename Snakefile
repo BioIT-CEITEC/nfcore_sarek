@@ -79,6 +79,7 @@ write_samplesheet()
 
 config["input"] = os.path.join(WORKDIR,"samplesheet.csv")
 config["output"] = os.path.join(WORKDIR,"sarek_output")
+config["outdir"] = config["output"]
 if not config["use_igenome"]:
     config["fasta"] = config["organism_fasta"]
     config["fasta_fai"] = config["organism_fasta"] + ".fai"
