@@ -1,4 +1,5 @@
 import os
+import ast
 import pandas as pd
 import json
 import re
@@ -80,6 +81,10 @@ write_samplesheet()
 config["input"] = os.path.join(WORKDIR,"samplesheet.csv")
 config["output"] = os.path.join(WORKDIR,"sarek_output")
 config["outdir"] = config["output"]
+config["cf_coeff"] = ast.literal_eval(config["cf_coeff"])
+config["igenomes_base"] = os.path.join(GLOBAL_REF_PATH,"references","igenomes")
+config["vep_cache"] = os.path.join(GLOBAL_REF_PATH,"references","igenomes","annotation-cache","vep_cache")
+config["snpeff_cache"] = os.path.join(GLOBAL_REF_PATH,"references","igenomes","annotation-cache","snpeff_cache")
 if not config["use_igenome"]:
     config["fasta"] = config["organism_fasta"]
     config["fasta_fai"] = config["organism_fasta"] + ".fai"
@@ -130,12 +135,32 @@ def param_value(value):
     return str(value).strip()
 
 
+# Where the GUI schema's own cache defaults point (workflow.config.json): the public annotation caches on AWS.
+# Nextflow probes any s3:// param from the head pod's JVM before the run starts, and the proxies set in the
+# *.config files reach task containers only, so those defaults cost a connect timeout per cache here. Only that
+# prefix is rewritten: an s3:// path someone set on purpose — their own object store, say — stays as it was set.
+CACHE_DEFAULT_PREFIX = "s3://annotation-cache/"
+# The same caches on pvs-resources, which nextflow-go mounts at /mnt/data/resources (see the rule's -v flags).
+CACHE_LOCAL_PATHS = {
+    "snpeff_cache": "/mnt/data/resources/references/igenomes/Homo_sapiens/annotation-cache/snpeff_cache",
+    "vep_cache": "/mnt/data/resources/references/igenomes/Homo_sapiens/annotation-cache/vep_cache",
+}
+
+
+def localise_cache(key, value):
+    """An annotation cache the GUI took from the schema defaults, as its path on the resources PVC; else as given."""
+    if isinstance(value, str) and value.strip().startswith(CACHE_DEFAULT_PREFIX):
+        return CACHE_LOCAL_PATHS.get(key, value)
+    return value
+
+
 def sarek_params():
     """{param: value} for -params-file; keys, order and types are config's, which are the GUI schema's."""
     params = {}
     for key, value in config.items():
         if not is_sarek_param(key, value):
             continue
+        value = localise_cache(key, value)
         value = param_value(value)
         if value is not None:
             params[key] = value
