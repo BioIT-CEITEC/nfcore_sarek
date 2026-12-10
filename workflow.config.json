@@ -316,8 +316,8 @@
       },
       "umi_length": {
         "label": "Length of the UMI(s) in the read.",
-        "type": "string",
-        "default": "",
+        "type": "int",
+        "default": 0,
         "info": "If UMIs are being extracted using fastp, specify the length of the UMI here. This will be used to extract UMIs from reads and store them in the RX tag."
       },
       "umi_base_skip": {
