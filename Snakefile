@@ -106,7 +106,7 @@ NOT_SAREK_PARAMS = [
     "task_name", "entity_name", "is_paired", "samples", "sarek_input_prefix",
     # Reference choice: sarek_version pins the revision for nextflow-go, organism/assembly pick the reference
     # (sarek gets --genome / fasta paths in the rule), lib_ROI only names a target BED, turned into `intervals` below.
-    "sarek_version", "organism", "assembly", "lib_ROI",
+    "sarek_version", "organism", "assembly", "lib_ROI", "profile",
     # Cluster plumbing, and the credentials: a stray key here just shows up quoted in sarek's own pipeline report.
     "globalResources", "globalTmpdPath", "globalTaskPath", "computing_type",
     "Filesender_credential_file", "S3_credential_file", "aws_id", "aws_key",

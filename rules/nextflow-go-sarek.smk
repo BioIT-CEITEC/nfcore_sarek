@@ -16,7 +16,8 @@ rule nextflow_go_run:
   # the wrapper then leaves -w out, so nfgo_conf.config's own value governs rather than a guess made here.
   params: sarek_version = config["sarek_version"],
           nfgo_bin = os.path.join(config["globalResources"], "tools", "nextflow-go", "v0.6", "bin", "nextflow-go"),
-          nfgo_work_dir = NFGO_SCRATCH_DIRS.get("workDir", "")
+          nfgo_work_dir = NFGO_SCRATCH_DIRS.get("workDir", ""),
+          profile = config["profile"]
   log:   "logs/all_samples/nextflow_go_run.log",
   threads: 1
   resources: mem = 2

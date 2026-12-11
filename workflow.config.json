@@ -90,6 +90,16 @@
           "3.8.0": "3.8.0"
         }
       },
+      "profile": {
+        "label": "Nextflow profile",
+        "type": "enum",
+        "default": "docker",
+        "list": {
+          "docker": "docker",
+          "singularity": "singularity",
+          "conda": "conda"
+        }
+      },
       "step": {
         "label": "Starting step",
         "type": "enum",
