@@ -238,7 +238,7 @@
       "trim_fastq": {
         "label": "Run FastP for read trimming",
         "type": "bool",
-        "default": false,
+        "default": true,
         "info": "Use this to perform adapter trimming. Adapter are detected automatically by using the FastP flag `--detect_adapter_for_pe`. For more info see [FastP](https://github.com/OpenGene/fastp)."
       },
       "clip_r1": {
@@ -319,21 +319,22 @@
           "per_read": "per_read",
           "index1": "index1",
           "index2": "index2",
-          "per_index": "per_index"
+          "per_index": "per_index",
+          "null": "null"
         },
-        "default": "read1",
+        "default": "null",
         "info": "Use if UMIs are not present in the read header, but in a specific location within the reads/fastq header index. This will be used to extract UMIs from reads or index in the fastq header and store them in the RX tag."
       },
       "umi_length": {
         "label": "Length of the UMI(s) in the read.",
         "type": "int",
-        "default": 1,
+        "default": 0,
         "info": "If UMIs are being extracted using fastp, specify the length of the UMI here. This will be used to extract UMIs from reads and store them in the RX tag."
       },
       "umi_base_skip": {
         "label": "Number of bases to skip after the UMI(s) in the read when extracting with fastp.",
-        "type": "string",
-        "default": "",
+        "type": "int",
+        "default": 0,
         "info": "If UMIs are being extracted using fastp, specify the number of bases to skip after the UMI here. This will trim some bases after the UMI."
       },
       "umi_tag": {
@@ -587,17 +588,20 @@
       "varlociraptor_events_tumor_only": {
         "label": "Events to consider for FDR filtering for tumor only samples, must match events described in scenario file.",
         "type": "string",
-        "default": "somatic_tumor_high somatic_tumor_low"
+        "default": "",
+        "info": "somatic_tumor_high somatic_tumor_low"
       },
       "varlociraptor_events_somatic": {
         "label": "Events to consider for FDR filtering for somatic samples, must match events described in scenario file.",
         "type": "string",
-        "default": "somatic_tumor_high somatic_tumor_low"
+        "default": "",
+        "info": "somatic_tumor_high somatic_tumor_low"
       },
       "varlociraptor_events_germline": {
         "label": "Events to consider for FDR filtering for germline samples, must match events described in scenario file.",
         "type": "string",
-        "default": "germline"
+        "default": "",
+        "info": "germline"
       },
       "varlociraptor_fdr": {
         "label": "The probability to be a false discovery may not exceed the given threshold.",

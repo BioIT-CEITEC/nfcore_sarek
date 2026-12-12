@@ -82,6 +82,15 @@ config["input"] = os.path.join(WORKDIR,"samplesheet.csv")
 config["output"] = os.path.join(WORKDIR,"sarek_output")
 config["outdir"] = config["output"]
 config["cf_coeff"] = ast.literal_eval(config["cf_coeff"])
+
+# The empties these set used to spell out ("" , 0, the word "null") are all listed in KEY_TO_NULL now, so
+# param_value_null marks them for params.yaml and config is left as the GUI sent it. One rule cannot be a key list,
+# because it depends on a second key: a base skip is only ever read next to a UMI length — fastp takes the two
+# together — so with no UMI to skip after, the skip goes. None is the empty param_value_null reads, NULL not being
+# defined yet at this point in the file.
+if config["umi_base_skip"] == 0 and config["umi_length"] == 0:
+    config["umi_base_skip"] = None
+
 config["igenomes_base"] = os.path.join(GLOBAL_REF_PATH,"references","igenomes")
 config["vep_cache"] = os.path.join(GLOBAL_REF_PATH,"references","igenomes","annotation-cache","vep_cache")
 config["snpeff_cache"] = os.path.join(GLOBAL_REF_PATH,"references","igenomes","annotation-cache","snpeff_cache")
@@ -124,8 +133,61 @@ def is_sarek_param(key, value):
     return not isinstance(value, (dict, list, tuple))  # nothing nested is a sarek flag
 
 
+# Params sarek must see in params.yaml even when the GUI left them empty: a key simply absent leaves sarek on its own
+# default, while `key: null` is what switches that default off. The list is every key a reference 3.12 run reports as
+# null that the GUI can also send (workflow.config.json), whatever type that schema leaves it empty in: "" for the
+# strings, 0 for umi_length (sarek's own schema rejects it, minimum 1), the word null for the umi_location enum's
+# "nothing" choice. Order is free here — params.yaml keeps config's, this is only a membership test.
+#
+# Stay out of this list with any key whose 0 is a real value. clip_r1, clip_r2, three_prime_clip_r1,
+# three_prime_clip_r2, cf_contamination, cf_mincov and cf_minqual are 0 and not null in that same run, and
+# param_value_null reads a 0 here as an empty.
+KEY_TO_NULL = [
+    # Tools, and the UMI options that only mean something together with one.
+    "tools", "skip_tools", "umi_read_structure", "umi_location", "umi_length", "umi_base_skip", "umi_tag",
+    # Trim/split reference files, aligner and duplicate-marking options.
+    "bbsplit_fasta_list", "bbsplit_index", "use_gatk_spark", "seq_center", "markduplicates_pixel_distance",
+    # Copy number: ASCAT, Control-FREEC and CNVkit inputs.
+    "ascat_ploidy", "ascat_purity", "cf_window", "cnvkit_reference",
+    # Varlociraptor scenarios and event files.
+    "varlociraptor_scenario_tumor_only", "varlociraptor_scenario_somatic", "varlociraptor_scenario_germline",
+    "varlociraptor_events_tumor_only", "varlociraptor_events_somatic", "varlociraptor_events_germline",
+    # VCF post-processing.
+    "bcftools_annotations", "bcftools_annotations_tbi", "bcftools_columns", "bcftools_header_lines",
+    "snpsift_databases",
+    # Annotation caches and databases VEP and SnpSift are pointed at.
+    "condel_config", "dbnsfp", "dbnsfp_tbi", "dbnsfp_consequence", "mastermind_file", "phenotypes_file",
+    "phenotypes_file_tbi", "phenotypes_include_types", "vep_spliceai", "vep_spliceregion", "spliceai_snv",
+    "spliceai_snv_tbi", "spliceai_indel", "spliceai_indel_tbi",
+    # Cache location and report options.
+    "outdir_cache", "email", "multiqc_title", "multiqc_methods_description",
+]
+# What reads as unset for the keys above, once numbers are handled separately: "" and 0 as the GUI schema sends
+# them, and the "null" an enum spells out when it has no other nothing to offer.
+EMPTY_VALUES = ("", "0", "null")
+# Marks the params to write out bare as YAML `null`. Kept apart from None, which param_value returns for anything
+# unset and sarek_params leaves out: here the key itself has to survive into params.yaml. Not a string either, the
+# GUI sends the literal "null" as a value of its own for some enums (umi_location).
+NULL = object()
+
+
+def param_value_null(key, value):
+    """The value for `key`, with an empty marked NULL for the keys sarek wants as an explicit null.
+
+    None is in here too: the Snakefile above already uses it to say "unset" about these keys, and for them that is
+    the same empty the GUI left, not a key to drop. bool is skipped — False == 0 in python, and False is an answer.
+    """
+    if key not in KEY_TO_NULL or isinstance(value, bool):
+        return value
+    if value is None or (isinstance(value, (int, float)) and value == 0):
+        return NULL
+    return NULL if str(value).strip() in EMPTY_VALUES else value
+
+
 def param_value(value):
     """One param's value as config gives it: only empties need weeding, the GUI sends the schema's JSON type."""
+    if value is NULL:
+        return NULL  # param_value_null has already decided this one
     if value is None or (isinstance(value, str) and value.strip() == ""):
         return None  # unset: leave it out and let sarek use its own value
     if isinstance(value, bool):  # before int, bool is an int in python
@@ -161,6 +223,7 @@ def sarek_params():
         if not is_sarek_param(key, value):
             continue
         value = localise_cache(key, value)
+        value = param_value_null(key, value)
         value = param_value(value)
         if value is not None:
             params[key] = value
@@ -178,6 +241,8 @@ def sarek_params():
 
 def yaml_value(value):
     """One YAML scalar: bools and numbers bare, everything else quoted so paths and commas stay data."""
+    if value is NULL:
+        return "null"  # bare, so nextflow-go reads a null and not the four letters
     if isinstance(value, bool):  # before int, bool is an int in python
         return "true" if value else "false"
     if isinstance(value, (int, float)):
