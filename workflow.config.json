@@ -375,7 +375,7 @@
       "save_mapped": {
         "label": "Save mapped files.",
         "type": "bool",
-        "default": false,
+        "default": true,
         "info": "If the parameter `--split-fastq` is used, the sharded bam files are merged and converted to CRAM before saving them.\n\nNot compatible with `--use_gatk_spark markduplicates`: Spark markduplicates requires name-sorted input, so the saved mapped alignment would be name-sorted and cannot be indexed."
       },
       "save_output_as_bam": {
