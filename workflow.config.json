@@ -1040,7 +1040,7 @@
       "email": {
         "label": "Email address for completion summary.",
         "type": "string",
-        "default": "",
+        "default": "BioIT@ceitec.muni.cz",
         "info": "Set this parameter to your e-mail address to get a summary e-mail with details of the run sent to you when the workflow exits. If set in your user config file (`~/.nextflow/config`) then you don't need to specify this on the command line for every run."
       },
       "multiqc_title": {
