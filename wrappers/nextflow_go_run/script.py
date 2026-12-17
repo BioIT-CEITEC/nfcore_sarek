@@ -33,7 +33,7 @@ def nfgo_work_dir_flag(value):
 
 command = snakemake.params.nfgo_bin + " run nf-core/sarek -r " + snakemake.params.sarek_version + " \
 	-v 'pvc-scratch:/mnt/data/scratch' \
-	-v 'pvs-resources:/mnt/data/resources' \
+	-v 'pvc-resources:/mnt/data/resources' \
 	-head-env 'HTTPS_PROXY=http://proxy.ics.muni.cz:3128,https_proxy=http://proxy.ics.muni.cz:3128,NO_PROXY=10.43.0.1' \
 	-head-memory 4096Mi -head-cpus 1 \
 	-head-image  cerit.io/nextflow/nextflow:25.10.2 \
