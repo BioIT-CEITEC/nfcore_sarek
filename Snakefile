@@ -354,10 +354,7 @@ wildcard_constraints:
 
 ##### Target rules #####
 rule all:
-    input:  "sarek_output/pipeline_info/pipeline_report.html",
-            "sarek_output/pipeline_info/pipeline_report.txt",
-            "sarek_output/pipeline_info/software_versions.yml",
-            "sarek_output/multiqc/multiqc_report.html"
+    input:  "sarek_output/multiqc/multiqc_report.html"
 
 ##### Modules #####
 
